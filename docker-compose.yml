@@ -15,7 +15,7 @@ services:
     build:
       context: .
       args:
-        VERSION: ${VERSION:-0.0.1}
+        VERSION: ${VERSION:-0.1.0}
     image: docktimer:local
     container_name: docktimer
     restart: unless-stopped

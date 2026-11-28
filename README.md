@@ -398,9 +398,9 @@ Docktimer uses two channels:
 | Trigger | Published tags | `latest`? |
 |---------|----------------|:---------:|
 | push to `beta` | `beta`, `sha-<short>` | no |
-| tag `v0.0.1-beta.1` | `0.0.1-beta.1`, `sha-…` | no |
+| tag `v0.1.0-beta.1` | `0.1.0-beta.1`, `sha-…` | no |
 | push to `main` | `main`, `sha-…` | no |
-| tag `v0.0.1` (stable) | `0.0.1`, `0.0`, `latest`, `sha-…` | yes |
+| tag `v0.1.0` (stable) | `0.1.0`, `0.1`, `latest`, `sha-…` | yes |
 
 Branch pushes (`main`, `beta`) and prerelease tags are built for
 `linux/amd64` only. Stable `v*` release tags are built for `linux/amd64` and
@@ -413,8 +413,8 @@ Pin a specific image with `DOCKTIMER_TAG`:
 DOCKTIMER_TAG=beta docker compose -f docker-compose.yml \
   -f docker-compose.socket-proxy.yml -f docker-compose.release.yml up -d
 
-# fixed prerelease / release
-DOCKTIMER_TAG=0.0.1-beta.1 docker compose -f docker-compose.yml \
+# fixed release
+DOCKTIMER_TAG=0.1.0 docker compose -f docker-compose.yml \
   -f docker-compose.socket-proxy.yml -f docker-compose.release.yml up -d
 ```
 
@@ -425,5 +425,5 @@ production data without a backup: migrations are forward-only.
 
 MIT — see [LICENSE](LICENSE).
 
-Copyright (c) 2026 atpanos. Version 0.0.1.
+Copyright (c) 2026 atpanos. Version 0.1.0.
 
