@@ -212,7 +212,7 @@ The default Compose setup uses a named volume and does not need this step.
 | `APP_PORT` | `8080` | – | HTTP port (host and container) |
 | `DATABASE_PATH` | `/data/docktimer.db` | – | SQLite file; directory is created |
 | `SESSION_SECRET` | – | **yes** | ≥ 32 characters, signs CSRF tokens. `change-me` is rejected in production |
-| `DEFAULT_TIMEZONE` | `Europe/Berlin` | – | IANA time zone for display and new rules |
+| `DEFAULT_TIMEZONE` | `Europe/Berlin` | – | IANA time zone for display and new rules; any zone from the IANA database is valid (e.g. `Europe/Lisbon`, `Asia/Kolkata`, `Pacific/Auckland`) |
 | `DOCKER_HOST` | `unix:///var/run/docker.sock` | – | Docker endpoint, e.g. `tcp://docker-socket-proxy:2375` |
 | `CONTAINER_STOP_TIMEOUT` | `30` | – | Graceful stop timeout in seconds (1–600) |
 | `LOG_RETENTION` | `10000` | – | Maximum number of log entries (global) |

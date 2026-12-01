@@ -315,12 +315,33 @@ func TestSetupLoginRuleToggleAndLog(t *testing.T) {
 	if status != http.StatusOK || !strings.Contains(body, "Cron expression") {
 		t.Fatalf("new rule form = %d", status)
 	}
+	for _, want := range []string{
+		`<optgroup label="Europe">`, "Europe/Lisbon", "Asia/Kolkata",
+		"America/Sao_Paulo", "Africa/Lagos", "Pacific/Auckland", "Etc/UTC",
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("new rule form is missing %q", want)
+		}
+	}
 	status, body, _ = post(t, c, base+"/rules", url.Values{
 		"csrf_token": {adminToken}, "target": {testContainerID},
-		"action": {"STOP"}, "cron_expression": {"99 8 * * *"}, "timezone": {"Europe/Berlin"},
+		"action": {"STOP"}, "cron_expression": {"99 8 * * *"}, "timezone": {"Europe/Lisbon"},
 	}, "", false)
 	if status != http.StatusUnprocessableEntity || !strings.Contains(body, "Invalid cron expression") {
 		t.Fatalf("invalid cron = %d", status)
+	}
+	if !strings.Contains(body, `value="Europe/Lisbon" selected`) {
+		t.Error("invalid form did not preserve the submitted time zone")
+	}
+	status, body, _ = post(t, c, base+"/rules", url.Values{
+		"csrf_token": {adminToken}, "target": {testContainerID},
+		"action": {"STOP"}, "cron_expression": {"0 8 * * *"}, "timezone": {"Europe/Nowhere"},
+	}, "", false)
+	if status != http.StatusUnprocessableEntity || !strings.Contains(body, "Unknown time zone") {
+		t.Fatalf("invalid time zone = %d", status)
+	}
+	if !strings.Contains(body, `value="Europe/Nowhere" selected`) {
+		t.Error("invalid time zone was not preserved in the form")
 	}
 	if n, _ := h.store.ListRules(context.Background()); len(n) != 1 {
 		t.Errorf("invalid rule was persisted")
