@@ -51,11 +51,19 @@
     </div>
     <div>
       <label class="label" for="timezone">Time zone</label>
-      <select class="input" id="timezone" name="timezone">
-        {{range .Data.TZOptions}}
-          <option value="{{.}}" {{if eq $.Data.Input.Timezone .}}selected{{end}}>{{.}}</option>
-        {{end}}
-      </select>
+      <div data-timezone-picker>
+        <input type="search" id="timezone-search" class="input mb-2" placeholder="Filter time zones…"
+               aria-label="Filter time zones" autocomplete="off" spellcheck="false" hidden>
+        <select class="input" id="timezone" name="timezone">
+          {{range .Data.TZGroups}}
+          <optgroup label="{{.Area}}">
+            {{range .Zones}}
+            <option value="{{.}}" {{if eq $.Data.Input.Timezone .}}selected{{end}}>{{.}}</option>
+            {{end}}
+          </optgroup>
+          {{end}}
+        </select>
+      </div>
       {{template "field_error" (index .Data.Errors "timezone")}}
     </div>
   </div>

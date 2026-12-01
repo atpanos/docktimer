@@ -37,10 +37,9 @@ type ruleFormData struct {
 	Containers   []docker.Container
 	Stacks       []docker.Stack
 	DockerErr    string
-	TZOptions    []string
+	TZGroups     []rules.TimezoneGroup
 	Preview      []time.Time
 	PreviewErr   string
-	TZ           string
 	ActionValues []database.Action
 }
 
@@ -75,9 +74,8 @@ func (h *Handler) NewRulePage(c *gin.Context) {
 	h.renderRuleForm(c, http.StatusOK, ruleFormData{
 		IsNew:        true,
 		Input:        rules.Input{Action: database.ActionStart, Timezone: h.deps.Cfg.DefaultTimezone, Enabled: true},
-		TZOptions:    timezoneOptions(h.deps.Cfg.DefaultTimezone),
+		TZGroups:     rules.TimezoneGroups(h.deps.Cfg.DefaultTimezone),
 		ActionValues: []database.Action{database.ActionStart, database.ActionStop, database.ActionRestart},
-		TZ:           h.deps.Cfg.DefaultTimezone,
 	})
 }
 
@@ -148,9 +146,8 @@ func (h *Handler) EditRulePage(c *gin.Context) {
 		IsNew:        false,
 		ID:           rule.ID,
 		Input:        in,
-		TZOptions:    timezoneOptions(rule.Timezone),
+		TZGroups:     rules.TimezoneGroups(rule.Timezone),
 		ActionValues: []database.Action{database.ActionStart, database.ActionStop, database.ActionRestart},
-		TZ:           rule.Timezone,
 	})
 }
 
@@ -309,11 +306,12 @@ func (h *Handler) renderRuleForm(c *gin.Context, status int, data ruleFormData) 
 		}
 		data.TargetHidden = !found
 	}
-	if len(data.TZOptions) == 0 {
-		data.TZOptions = timezoneOptions(h.deps.Cfg.DefaultTimezone)
-	}
-	if data.TZ == "" {
-		data.TZ = h.deps.Cfg.DefaultTimezone
+	if len(data.TZGroups) == 0 {
+		current := data.Input.Timezone
+		if current == "" {
+			current = h.deps.Cfg.DefaultTimezone
+		}
+		data.TZGroups = rules.TimezoneGroups(current)
 	}
 	if len(data.ActionValues) == 0 {
 		data.ActionValues = []database.Action{database.ActionStart, database.ActionStop, database.ActionRestart}
@@ -342,7 +340,6 @@ func (h *Handler) renderRuleError(c *gin.Context, id int64, in rules.Input, fiel
 		ID:     id,
 		Input:  in,
 		Errors: fields,
-		TZ:     in.Timezone,
 	})
 }
 
@@ -441,18 +438,4 @@ func (h *Handler) resolveContainer(c *gin.Context, ref string) (docker.Container
 	default:
 		return docker.Container{}, docker.ErrAmbiguous
 	}
-}
-
-func timezoneOptions(current string) []string {
-	base := []string{
-		"Europe/Berlin", "Europe/Vienna", "Europe/Zurich", "Europe/London",
-		"UTC", "America/New_York", "America/Chicago", "America/Los_Angeles",
-		"Asia/Tokyo", "Asia/Singapore", "Australia/Sydney",
-	}
-	for _, tz := range base {
-		if tz == current {
-			return base
-		}
-	}
-	return append([]string{current}, base...)
 }
