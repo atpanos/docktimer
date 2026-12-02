@@ -106,7 +106,7 @@ func newHarness(t *testing.T) *harness {
 	authSvc := auth.NewService(store, csrf, auth.NewLimiter(5, 15*time.Minute), cfg.SessionTTL, cfg.SessionIdleTTL)
 	rulesSvc := rules.NewService(store)
 	logSvc := logging.NewService(store, cfg.LogRetention, 0, log)
-	sched := scheduler.New(dockerSvc, store, logSvc, log)
+	sched := scheduler.New(dockerSvc, store, logSvc, cfg.DefaultTimezone, log)
 
 	renderer, err := view.New(templates.FS, false)
 	if err != nil {
@@ -263,7 +263,7 @@ func TestSetupLoginRuleToggleAndLog(t *testing.T) {
 		"target":          {testContainerID},
 		"action":          {"STOP"},
 		"cron_expression": {"0 8 * * 1-5"},
-		"timezone":        {"Europe/Berlin"},
+		"timezone":        {"Europe/Nowhere"},
 		"enabled":         {"1"},
 	}, "", false)
 	if status != http.StatusSeeOther || !strings.Contains(loc, "rule_created") {
@@ -274,13 +274,34 @@ func TestSetupLoginRuleToggleAndLog(t *testing.T) {
 	if err != nil || len(rulesList) != 1 {
 		t.Fatalf("rules in db: %v %d", err, len(rulesList))
 	}
-	if !rulesList[0].Enabled || rulesList[0].CronExpression != "0 8 * * 1-5" {
+	if !rulesList[0].Enabled || rulesList[0].CronExpression != "0 8 * * 1-5" ||
+		rulesList[0].Timezone != h.cfg.DefaultTimezone {
 		t.Errorf("unexpected rule: %+v", rulesList[0])
+	}
+
+	// Simulate a rule created by an older version with a per-rule time zone.
+	rulesList[0].Timezone = "Asia/Tokyo"
+	if err := h.store.UpdateRule(context.Background(), rulesList[0]); err != nil {
+		t.Fatalf("seed legacy time zone: %v", err)
 	}
 
 	status, body = get(t, c, base+"/rules")
 	if status != http.StatusOK || !strings.Contains(body, "0 8 * * 1-5") {
 		t.Fatalf("rules page = %d", status)
+	}
+	if strings.Contains(body, "Asia/Tokyo") {
+		t.Error("rules page still shows the legacy time zone")
+	}
+	if !strings.Contains(body, h.cfg.DefaultTimezone) {
+		t.Error("rules page does not show the global time zone")
+	}
+
+	status, body = get(t, c, base+"/")
+	if status != http.StatusOK {
+		t.Fatalf("dashboard = %d", status)
+	}
+	if strings.Contains(body, "Asia/Tokyo") {
+		t.Error("dashboard still shows the legacy time zone")
 	}
 
 	// Saving with the unchanged container reference must work even when the
@@ -306,7 +327,8 @@ func TestSetupLoginRuleToggleAndLog(t *testing.T) {
 	}
 	if updatedRule.CronExpression != "30 9 * * 1-5" ||
 		updatedRule.TargetRef != testContainerID ||
-		updatedRule.TargetName != "/web" {
+		updatedRule.TargetName != "/web" ||
+		updatedRule.Timezone != "Asia/Tokyo" {
 		t.Fatalf("unexpected rule after update: %+v", updatedRule)
 	}
 
@@ -315,13 +337,11 @@ func TestSetupLoginRuleToggleAndLog(t *testing.T) {
 	if status != http.StatusOK || !strings.Contains(body, "Cron expression") {
 		t.Fatalf("new rule form = %d", status)
 	}
-	for _, want := range []string{
-		`<optgroup label="Europe">`, "Europe/Lisbon", "Asia/Kolkata",
-		"America/Sao_Paulo", "Africa/Lagos", "Pacific/Auckland", "Etc/UTC",
-	} {
-		if !strings.Contains(body, want) {
-			t.Errorf("new rule form is missing %q", want)
-		}
+	if strings.Contains(body, `id="timezone"`) {
+		t.Error("rule form still renders a time zone picker")
+	}
+	if !strings.Contains(body, "All times use") || !strings.Contains(body, h.cfg.DefaultTimezone) {
+		t.Error("rule form does not show the configured global time zone")
 	}
 	status, body, _ = post(t, c, base+"/rules", url.Values{
 		"csrf_token": {adminToken}, "target": {testContainerID},
@@ -330,18 +350,8 @@ func TestSetupLoginRuleToggleAndLog(t *testing.T) {
 	if status != http.StatusUnprocessableEntity || !strings.Contains(body, "Invalid cron expression") {
 		t.Fatalf("invalid cron = %d", status)
 	}
-	if !strings.Contains(body, `value="Europe/Lisbon" selected`) {
-		t.Error("invalid form did not preserve the submitted time zone")
-	}
-	status, body, _ = post(t, c, base+"/rules", url.Values{
-		"csrf_token": {adminToken}, "target": {testContainerID},
-		"action": {"STOP"}, "cron_expression": {"0 8 * * *"}, "timezone": {"Europe/Nowhere"},
-	}, "", false)
-	if status != http.StatusUnprocessableEntity || !strings.Contains(body, "Unknown time zone") {
-		t.Fatalf("invalid time zone = %d", status)
-	}
-	if !strings.Contains(body, `value="Europe/Nowhere" selected`) {
-		t.Error("invalid time zone was not preserved in the form")
+	if strings.Contains(body, "Europe/Lisbon") || !strings.Contains(body, h.cfg.DefaultTimezone) {
+		t.Error("invalid form did not fall back to the global time zone")
 	}
 	if n, _ := h.store.ListRules(context.Background()); len(n) != 1 {
 		t.Errorf("invalid rule was persisted")

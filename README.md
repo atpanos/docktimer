@@ -8,7 +8,7 @@ is designed for home servers where a full orchestration stack would be overkill.
 
 - **Go 1.27** (requirement was ≥ 1.24), **Gin**, **SQLite** (`modernc.org/sqlite`, pure Go)
 - **HTMX 2.0.8** served locally, **Tailwind CSS 4** compiled to a static stylesheet
-- **robfig/cron/v3** with one cron instance per time zone
+- **robfig/cron/v3** with one cron instance in the configured time zone
 - **Official Docker client** (`github.com/moby/moby/client`)
 - **bcrypt**, server-side sessions, CSRF protection, login rate limiting
 
@@ -20,7 +20,7 @@ is designed for home servers where a full orchestration stack would be overkill.
 |------|----------|
 | **Auth** | First-run setup wizard, sign in/out, `ADMIN`/`VIEWER` roles, password change, viewer management, session cookies with idle and absolute timeouts |
 | **Containers** | List all containers (name, image, status, state), manual start/stop/restart, HTMX auto-refresh every 10 s, Compose projects grouped as stacks in the rule picker, locked containers stay visible but cannot be controlled |
-| **Rules** | Container or Compose stack + action + 5-field cron + IANA time zone + active/inactive, CRUD, toggle without reload, next-run display, cron preview |
+| **Rules** | Container or Compose stack + action + 5-field cron + global IANA time zone (`DEFAULT_TIMEZONE`) + active/inactive, CRUD, toggle without reload, next-run display, cron preview |
 | **Scheduler** | Runs in-process, never overlaps a rule with itself, logs every run, survives Docker outages |
 | **Logs** | Time, container, action, trigger, status, duration, error message; one row per stack member with `stack <project> (i/n)` context; filters, cursor pagination, retention |
 | **Dashboard** | Running/stopped counts, active rules, upcoming actions, recent actions, prominent error box |
@@ -124,7 +124,7 @@ internal/database     SQLite, migrations, repositories
 internal/auth         bcrypt, sessions, CSRF, rate limiting
 internal/docker       engine client, scope, error mapping
 internal/rules        rule validation and CRUD
-internal/scheduler    cron per time zone, execution
+internal/scheduler    cron in the configured time zone, execution
 internal/logging      execution log, retention
 internal/web          Gin router, middleware, handlers, templates, view
 migrations            embedded SQL migrations
@@ -212,7 +212,7 @@ The default Compose setup uses a named volume and does not need this step.
 | `APP_PORT` | `8080` | – | HTTP port (host and container) |
 | `DATABASE_PATH` | `/data/docktimer.db` | – | SQLite file; directory is created |
 | `SESSION_SECRET` | – | **yes** | ≥ 32 characters, signs CSRF tokens. `change-me` is rejected in production |
-| `DEFAULT_TIMEZONE` | `Europe/Berlin` | – | IANA time zone for display and new rules; any zone from the IANA database is valid (e.g. `Europe/Lisbon`, `Asia/Kolkata`, `Pacific/Auckland`) |
+| `DEFAULT_TIMEZONE` | `Europe/Berlin` | – | IANA time zone used for scheduling and display of all rules; any zone from the IANA database is valid (e.g. `Europe/Lisbon`, `Asia/Kolkata`, `Pacific/Auckland`) |
 | `DOCKER_HOST` | `unix:///var/run/docker.sock` | – | Docker endpoint, e.g. `tcp://docker-socket-proxy:2375` |
 | `CONTAINER_STOP_TIMEOUT` | `30` | – | Graceful stop timeout in seconds (1–600) |
 | `LOG_RETENTION` | `10000` | – | Maximum number of log entries (global) |
@@ -232,8 +232,8 @@ The default Compose setup uses a named volume and does not need this step.
 
 ## Cron examples
 
-Format: **minute hour day month weekday** (5 fields, `Europe/Berlin` or the rule's
-time zone). Seconds and `@daily` shorthands are rejected on purpose.
+Format: **minute hour day month weekday** (5 fields, interpreted in
+`DEFAULT_TIMEZONE`). Seconds and `@daily` shorthands are rejected on purpose.
 
 | Expression | Meaning |
 |------------|---------|
@@ -329,6 +329,7 @@ go test -race ./...
 Covered:
 
 - Rule validation (cron, time zone, action, next run including weekends/time zones)
+- Global scheduling time zone (`DEFAULT_TIMEZONE`) independent of stored legacy rule values
 - Password hashing, policies, CSRF binding, rate limiting
 - Configuration validation
 - Repository operations (users, sessions, rules, logs, retention, pagination, FK behavior)
@@ -420,6 +421,23 @@ DOCKTIMER_TAG=0.1.0 docker compose -f docker-compose.yml \
 
 `latest` is only moved by stable `v*` tags. Do not run beta versions against
 production data without a backup: migrations are forward-only.
+
+### Upgrading from per-rule time zones
+
+Starting with this version, `DEFAULT_TIMEZONE` controls every rule. Existing
+rules switch to the new zone immediately; their stored per-rule time zone is
+ignored by the scheduler but preserved on edits. At startup the scheduler logs
+each enabled rule whose stored zone differs from the global one.
+
+A rollback to a version with per-rule zones restores the preserved zone, but it
+does not revert cron expressions changed after the upgrade: the old scheduler
+combines the stored zone with the currently saved expression. Rules created
+under the new version store the deployment zone at creation time, so a later
+rollback uses that creation-time zone rather than the current global zone.
+
+The overlap guard is per rule, not per target. Review rules that may now run at
+the same time or target the same container or stack, and take a database backup
+before upgrading.
 
 ## License
 
