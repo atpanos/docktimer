@@ -81,9 +81,8 @@
   </td>
   <td><span class="badge badge-muted">{{actionLabel .Rule.Action}}</span></td>
   <td><code class="rounded bg-slate-800/70 px-1.5 py-0.5 text-xs text-slate-300">{{.Rule.CronExpression}}</code></td>
-  <td class="text-xs text-slate-400">{{.Rule.Timezone}}</td>
   <td class="text-xs text-slate-400">
-    {{if .OK}}{{fmtTime .At .Rule.Timezone}} <span class="text-slate-600">{{.Rule.Timezone}}</span>{{else}}<span class="text-slate-600">—</span>{{end}}
+    {{if .OK}}{{fmtTime .At .TZ}}{{else}}<span class="text-slate-600">—</span>{{end}}
   </td>
   <td>
     {{if .Rule.Enabled}}<span class="badge badge-ok">active</span>{{else}}<span class="badge badge-muted">inactive</span>{{end}}

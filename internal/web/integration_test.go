@@ -289,6 +289,20 @@ func TestSetupLoginRuleToggleAndLog(t *testing.T) {
 	if status != http.StatusOK || !strings.Contains(body, "0 8 * * 1-5") {
 		t.Fatalf("rules page = %d", status)
 	}
+	if strings.Contains(body, "Asia/Tokyo") {
+		t.Error("rules page still shows the legacy time zone")
+	}
+	if !strings.Contains(body, h.cfg.DefaultTimezone) {
+		t.Error("rules page does not show the global time zone")
+	}
+
+	status, body = get(t, c, base+"/")
+	if status != http.StatusOK {
+		t.Fatalf("dashboard = %d", status)
+	}
+	if strings.Contains(body, "Asia/Tokyo") {
+		t.Error("dashboard still shows the legacy time zone")
+	}
 
 	// Saving with the unchanged container reference must work even when the
 	// container is no longer visible to Docker. Remove it for this request so
