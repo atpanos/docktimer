@@ -431,7 +431,9 @@ each enabled rule whose stored zone differs from the global one.
 
 A rollback to a version with per-rule zones restores the preserved zone, but it
 does not revert cron expressions changed after the upgrade: the old scheduler
-combines the stored zone with the currently saved expression.
+combines the stored zone with the currently saved expression. Rules created
+under the new version store the deployment zone at creation time, so a later
+rollback uses that creation-time zone rather than the current global zone.
 
 The overlap guard is per rule, not per target. Review rules that may now run at
 the same time or target the same container or stack, and take a database backup
