@@ -399,9 +399,9 @@ Docktimer uses two channels:
 | Trigger | Published tags | `latest`? |
 |---------|----------------|:---------:|
 | push to `beta` | `beta`, `sha-<short>` | no |
-| tag `v0.1.0-beta.1` | `0.1.0-beta.1`, `sha-…` | no |
+| tag `v0.2.0-beta.1` | `0.2.0-beta.1`, `sha-…` | no |
 | push to `main` | `main`, `sha-…` | no |
-| tag `v0.1.0` (stable) | `0.1.0`, `0.1`, `latest`, `sha-…` | yes |
+| tag `v0.2.0` (stable) | `0.2.0`, `0.2`, `latest`, `sha-…` | yes |
 
 Branch pushes (`main`, `beta`) and prerelease tags are built for
 `linux/amd64` only. Stable `v*` release tags are built for `linux/amd64` and
@@ -415,7 +415,7 @@ DOCKTIMER_TAG=beta docker compose -f docker-compose.yml \
   -f docker-compose.socket-proxy.yml -f docker-compose.release.yml up -d
 
 # fixed release
-DOCKTIMER_TAG=0.1.0 docker compose -f docker-compose.yml \
+DOCKTIMER_TAG=0.2.0 docker compose -f docker-compose.yml \
   -f docker-compose.socket-proxy.yml -f docker-compose.release.yml up -d
 ```
 
@@ -443,5 +443,5 @@ before upgrading.
 
 MIT — see [LICENSE](LICENSE).
 
-Copyright (c) 2026 atpanos. Version 0.1.0.
+Copyright (c) 2026 atpanos. Version 0.2.0.
 

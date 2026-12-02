@@ -1,5 +1,5 @@
 GO      ?= go
-VERSION ?= 0.1.0
+VERSION ?= 0.2.0
 TAILWIND ?= tailwindcss
 
 .PHONY: help build run test test-race vet fmt css css-watch docker docker-proxy clean
