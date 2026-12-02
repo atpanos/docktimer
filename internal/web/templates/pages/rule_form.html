@@ -39,33 +39,14 @@
     <p class="hint">Stack actions cover every member, but locked members are skipped. Locked targets are excluded via CONTAINER_ALLOWLIST/CONTAINER_DENYLIST.</p>
   </div>
 
-  <div class="grid gap-4 sm:grid-cols-2">
-    <div>
-      <label class="label" for="action">Action</label>
-      <select class="input" id="action" name="action">
-        {{range .Data.ActionValues}}
-          <option value="{{.}}" {{if eq $.Data.Input.Action .}}selected{{end}}>{{actionLabel .}}</option>
-        {{end}}
-      </select>
-      {{template "field_error" (index .Data.Errors "action")}}
-    </div>
-    <div>
-      <label class="label" for="timezone">Time zone</label>
-      <div data-timezone-picker>
-        <input type="search" id="timezone-search" class="input mb-2" placeholder="Filter time zones…"
-               aria-label="Filter time zones" autocomplete="off" spellcheck="false" hidden>
-        <select class="input" id="timezone" name="timezone">
-          {{range .Data.TZGroups}}
-          <optgroup label="{{.Area}}">
-            {{range .Zones}}
-            <option value="{{.}}" {{if eq $.Data.Input.Timezone .}}selected{{end}}>{{.}}</option>
-            {{end}}
-          </optgroup>
-          {{end}}
-        </select>
-      </div>
-      {{template "field_error" (index .Data.Errors "timezone")}}
-    </div>
+  <div>
+    <label class="label" for="action">Action</label>
+    <select class="input" id="action" name="action">
+      {{range .Data.ActionValues}}
+        <option value="{{.}}" {{if eq $.Data.Input.Action .}}selected{{end}}>{{actionLabel .}}</option>
+      {{end}}
+    </select>
+    {{template "field_error" (index .Data.Errors "action")}}
   </div>
 
   <div>
@@ -73,7 +54,8 @@
     <input class="input font-mono" id="cron_expression" name="cron_expression" value="{{.Data.Input.Cron}}"
            placeholder="0 8 * * 1-5" required spellcheck="false">
     {{template "field_error" (index .Data.Errors "cron_expression")}}
-    <p class="hint">5 fields: minute hour day month weekday. Example: <code>0 22 * * *</code> = daily at 22:00.</p>
+    <p class="hint">5 fields: minute hour day month weekday. Example: <code>0 22 * * *</code> = daily at 22:00.
+      All times use <code>{{.Data.Input.Timezone}}</code> (DEFAULT_TIMEZONE).</p>
   </div>
 
   <label class="flex cursor-pointer items-center gap-3 text-sm text-slate-300">

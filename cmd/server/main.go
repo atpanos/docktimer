@@ -71,7 +71,7 @@ func run() error {
 	rulesSvc := rules.NewService(store)
 	logSvc := logging.NewService(store, cfg.LogRetention, cfg.PerContainerLogCap, logger)
 
-	sched := scheduler.New(dockerSvc, store, logSvc, logger)
+	sched := scheduler.New(dockerSvc, store, logSvc, cfg.DefaultTimezone, logger)
 	defer sched.Stop()
 	if err := sched.Start(ctx); err != nil {
 		return fmt.Errorf("start scheduler: %w", err)

@@ -37,7 +37,6 @@ type ruleFormData struct {
 	Containers   []docker.Container
 	Stacks       []docker.Stack
 	DockerErr    string
-	TZGroups     []rules.TimezoneGroup
 	Preview      []time.Time
 	PreviewErr   string
 	ActionValues []database.Action
@@ -74,7 +73,6 @@ func (h *Handler) NewRulePage(c *gin.Context) {
 	h.renderRuleForm(c, http.StatusOK, ruleFormData{
 		IsNew:        true,
 		Input:        rules.Input{Action: database.ActionStart, Timezone: h.deps.Cfg.DefaultTimezone, Enabled: true},
-		TZGroups:     rules.TimezoneGroups(h.deps.Cfg.DefaultTimezone),
 		ActionValues: []database.Action{database.ActionStart, database.ActionStop, database.ActionRestart},
 	})
 }
@@ -87,6 +85,7 @@ func (h *Handler) CreateRule(c *gin.Context) {
 	h.ruleMu.Lock()
 	defer h.ruleMu.Unlock()
 	in := parseRuleInput(c)
+	in.Timezone = h.deps.Cfg.DefaultTimezone
 	if err := h.resolveTarget(c, &in); err != nil {
 		h.renderRuleError(c, 0, in, map[string]string{"target": dockerErrorText(err)}, true)
 		return
@@ -139,14 +138,13 @@ func (h *Handler) EditRulePage(c *gin.Context) {
 		TargetName: rule.TargetName,
 		Action:     rule.Action,
 		Cron:       rule.CronExpression,
-		Timezone:   rule.Timezone,
+		Timezone:   h.deps.Cfg.DefaultTimezone,
 		Enabled:    rule.Enabled,
 	}
 	h.renderRuleForm(c, http.StatusOK, ruleFormData{
 		IsNew:        false,
 		ID:           rule.ID,
 		Input:        in,
-		TZGroups:     rules.TimezoneGroups(rule.Timezone),
 		ActionValues: []database.Action{database.ActionStart, database.ActionStop, database.ActionRestart},
 	})
 }
@@ -164,6 +162,7 @@ func (h *Handler) UpdateRule(c *gin.Context) {
 		return
 	}
 	in := parseRuleInput(c)
+	in.Timezone = h.deps.Cfg.DefaultTimezone
 	existing, err := h.deps.Rules.Get(c.Request.Context(), id)
 	if err != nil {
 		if errors.Is(err, database.ErrNotFound) {
@@ -306,13 +305,6 @@ func (h *Handler) renderRuleForm(c *gin.Context, status int, data ruleFormData) 
 		}
 		data.TargetHidden = !found
 	}
-	if len(data.TZGroups) == 0 {
-		current := data.Input.Timezone
-		if current == "" {
-			current = h.deps.Cfg.DefaultTimezone
-		}
-		data.TZGroups = rules.TimezoneGroups(current)
-	}
 	if len(data.ActionValues) == 0 {
 		data.ActionValues = []database.Action{database.ActionStart, database.ActionStop, database.ActionRestart}
 	}
@@ -350,7 +342,6 @@ func parseRuleInput(c *gin.Context) rules.Input {
 		TargetRef:  targetRef,
 		Action:     database.Action(strings.ToUpper(strings.TrimSpace(c.PostForm("action")))),
 		Cron:       c.PostForm("cron_expression"),
-		Timezone:   c.PostForm("timezone"),
 		Enabled:    c.PostForm("enabled") != "",
 	}
 }

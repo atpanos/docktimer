@@ -81,8 +81,10 @@ func testRule() database.Rule {
 	}
 }
 
+const testTimezone = "Europe/Berlin"
+
 func newScheduler(r Runner, s RuleSource, sink LogSink) *Scheduler {
-	return New(r, s, sink, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	return New(r, s, sink, testTimezone, slog.New(slog.NewTextHandler(io.Discard, nil)))
 }
 
 func TestJobRecordsSuccess(t *testing.T) {
@@ -211,14 +213,18 @@ func TestNextRunIsTrackedOnlyForEnabledRules(t *testing.T) {
 	s.Remove(r.ID)
 }
 
-func TestUpsertWithInvalidTimezoneDoesNotPanic(t *testing.T) {
+func TestStoredRuleTimezoneIsIgnored(t *testing.T) {
 	sink := &fakeSink{}
 	s := newScheduler(&fakeRunner{}, &fakeSource{}, sink)
 	r := testRule()
-	r.Timezone = "Nowhere/Invalid"
+	r.Timezone = "Asia/Tokyo"
 	s.Upsert(r)
-	if _, ok := s.Next(r.ID); ok {
-		t.Error("invalid rule must not be scheduled")
+	next, ok := s.Next(r.ID)
+	if !ok {
+		t.Fatal("rule with a legacy timezone was not scheduled")
+	}
+	if next.Location().String() != testTimezone {
+		t.Errorf("next run uses %q, want %q", next.Location(), testTimezone)
 	}
 }
 
@@ -235,7 +241,9 @@ func TestStartLoadsRules(t *testing.T) {
 	if !ok {
 		t.Fatal("rule not scheduled on start")
 	}
-	_ = next
+	if next.Location().String() != testTimezone {
+		t.Errorf("next run uses %q, want %q", next.Location(), testTimezone)
+	}
 	if err := s.Start(ctx); err == nil {
 		t.Error("double start must fail")
 	}
@@ -250,11 +258,10 @@ func waitForActiveEntry(t *testing.T, s *Scheduler, id int64) time.Time {
 	deadline := time.Now().Add(2 * time.Second)
 	for {
 		s.mu.RLock()
-		c := s.crons[s.ruleTZ[id]]
 		eid, ok := s.entries[id]
 		s.mu.RUnlock()
-		if ok && c != nil {
-			if next := c.Entry(eid).Next; !next.IsZero() {
+		if ok {
+			if next := s.cron.Entry(eid).Next; !next.IsZero() {
 				return next
 			}
 		}
@@ -265,7 +272,7 @@ func waitForActiveEntry(t *testing.T, s *Scheduler, id int64) time.Time {
 	}
 }
 
-func TestUpsertAfterStartStartsNewTimezoneCron(t *testing.T) {
+func TestUpsertAfterStartSchedulesRule(t *testing.T) {
 	sink := &fakeSink{}
 	s := newScheduler(&fakeRunner{}, &fakeSource{}, sink)
 	ctx, cancel := context.WithCancel(context.Background())
@@ -284,7 +291,7 @@ func TestUpsertAfterStartStartsNewTimezoneCron(t *testing.T) {
 	}
 }
 
-func TestUpsertAfterStartStartsCronForAdditionalTimezone(t *testing.T) {
+func TestUpsertAfterStartAddsRuleWithDifferentStoredTimezone(t *testing.T) {
 	existing := testRule()
 	s := newScheduler(&fakeRunner{}, &fakeSource{rules: []database.Rule{existing}}, &fakeSink{})
 	ctx, cancel := context.WithCancel(context.Background())
@@ -300,10 +307,12 @@ func TestUpsertAfterStartStartsCronForAdditionalTimezone(t *testing.T) {
 	s.Upsert(added)
 
 	waitForActiveEntry(t, s, existing.ID)
-	waitForActiveEntry(t, s, added.ID)
+	if next := waitForActiveEntry(t, s, added.ID); next.Location().String() != testTimezone {
+		t.Errorf("added rule uses %q, want %q", next.Location(), testTimezone)
+	}
 }
 
-func TestRemoveLastRuleDropsTimezoneCron(t *testing.T) {
+func TestRemoveRuleRemovesCronEntry(t *testing.T) {
 	s := newScheduler(&fakeRunner{}, &fakeSource{}, &fakeSink{})
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -318,11 +327,14 @@ func TestRemoveLastRuleDropsTimezoneCron(t *testing.T) {
 
 	s.Remove(r.ID)
 
+	if _, ok := s.Next(r.ID); ok {
+		t.Error("removed rule still has a next run")
+	}
 	s.mu.RLock()
-	_, exists := s.crons[r.Timezone]
+	_, exists := s.entries[r.ID]
 	s.mu.RUnlock()
 	if exists {
-		t.Errorf("cron instance for %q kept although no rule uses it", r.Timezone)
+		t.Errorf("cron entry for rule %d kept after removal", r.ID)
 	}
 }
 

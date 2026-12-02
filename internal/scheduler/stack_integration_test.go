@@ -68,7 +68,7 @@ func TestStackRuleRunIntegration(t *testing.T) {
 	}}
 	svc := docker.NewService(api, 30*time.Second, nil, nil, "", log)
 	logSvc := logging.NewService(store, 100, 0, log)
-	sched := New(svc, store, logSvc, log)
+	sched := New(svc, store, logSvc, "Europe/Berlin", log)
 
 	rule, err := store.CreateRule(ctx, database.Rule{
 		TargetType: database.TargetStack, TargetRef: "media", TargetName: "media",

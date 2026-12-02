@@ -1,6 +1,5 @@
-// Package scheduler runs active rules with robfig/cron. Each distinct timezone
-// gets its own cron instance because robfig/cron only supports one location per
-// instance.
+// Package scheduler runs active rules with robfig/cron in one configured time
+// zone.
 package scheduler
 
 import (
@@ -33,17 +32,17 @@ type LogSink interface {
 	Record(ctx context.Context, l database.ExecutionLog) (database.ExecutionLog, error)
 }
 
-// Scheduler owns the cron instances.
+// Scheduler owns the cron instance and its rules.
 type Scheduler struct {
-	runner Runner
-	source RuleSource
-	logs   LogSink
-	log    *slog.Logger
+	runner   Runner
+	source   RuleSource
+	logs     LogSink
+	log      *slog.Logger
+	timezone string
 
 	mu      sync.RWMutex
-	crons   map[string]*cron.Cron
+	cron    *cron.Cron
 	entries map[int64]cron.EntryID
-	ruleTZ  map[int64]string
 	gen     map[int64]uint64
 	seq     uint64
 	next    map[int64]time.Time
@@ -55,29 +54,35 @@ type Scheduler struct {
 	started bool
 }
 
-// New creates a scheduler.
-func New(runner Runner, source RuleSource, logs LogSink, log *slog.Logger) *Scheduler {
+// New creates a scheduler that runs all rules in timezone.
+func New(runner Runner, source RuleSource, logs LogSink, timezone string, log *slog.Logger) *Scheduler {
 	if log == nil {
 		log = slog.Default()
 	}
+	loc, err := time.LoadLocation(timezone)
+	if err != nil {
+		log.Warn("invalid scheduler timezone, falling back to UTC", "timezone", timezone, "error", err)
+		timezone = "UTC"
+		loc = time.UTC
+	}
 	ctx, cancel := context.WithCancel(context.Background())
 	return &Scheduler{
-		runner:  runner,
-		source:  source,
-		logs:    logs,
-		log:     log,
-		crons:   make(map[string]*cron.Cron),
-		entries: make(map[int64]cron.EntryID),
-		ruleTZ:  make(map[int64]string),
-		gen:     make(map[int64]uint64),
-		next:    make(map[int64]time.Time),
-		running: make(map[int64]struct{}),
-		rootCtx: ctx,
-		cancel:  cancel,
+		runner:   runner,
+		source:   source,
+		logs:     logs,
+		log:      log,
+		timezone: timezone,
+		cron:     cron.New(cron.WithLocation(loc)),
+		entries:  make(map[int64]cron.EntryID),
+		gen:      make(map[int64]uint64),
+		next:     make(map[int64]time.Time),
+		running:  make(map[int64]struct{}),
+		rootCtx:  ctx,
+		cancel:   cancel,
 	}
 }
 
-// Start loads all enabled rules and starts the cron instances.
+// Start loads all enabled rules and starts the cron instance.
 func (s *Scheduler) Start(ctx context.Context) error {
 	rulesList, err := s.source.ListEnabledRules(ctx)
 	if err != nil {
@@ -95,15 +100,13 @@ func (s *Scheduler) Start(ctx context.Context) error {
 			continue
 		}
 	}
-	for tz, c := range s.crons {
-		c.Start()
-		s.log.Info("scheduler started", "timezone", tz)
-	}
+	s.cron.Start()
 	s.started = true
+	s.log.Info("scheduler started", "timezone", s.timezone)
 	return nil
 }
 
-// Stop stops all cron instances and waits for running jobs.
+// Stop stops the cron instance and waits for running jobs.
 func (s *Scheduler) Stop() {
 	s.mu.Lock()
 	if !s.started {
@@ -111,25 +114,12 @@ func (s *Scheduler) Stop() {
 		s.cancel()
 		return
 	}
-	crons := make([]*cron.Cron, 0, len(s.crons))
-	for _, c := range s.crons {
-		crons = append(crons, c)
-	}
 	s.started = false
 	s.mu.Unlock()
 
-	// Stop every instance before waiting for any of them: cron's Stop context
-	// only completes after that instance's running jobs finish, so waiting in
-	// the loop would let later timezones dispatch new actions during shutdown.
-	waiters := make([]context.Context, 0, len(crons))
-	for _, c := range crons {
-		waiters = append(waiters, c.Stop())
-	}
 	stopped := make(chan struct{})
 	go func() {
-		for _, ctx := range waiters {
-			<-ctx.Done()
-		}
+		<-s.cron.Stop().Done()
 		s.wg.Wait()
 		close(stopped)
 	}()
@@ -171,70 +161,31 @@ func (s *Scheduler) Next(id int64) (time.Time, bool) {
 }
 
 func (s *Scheduler) addLocked(r database.Rule) error {
-	loc, err := time.LoadLocation(r.Timezone)
-	if err != nil {
-		return err
-	}
-	next, err := rules.NextRun(r.CronExpression, r.Timezone, time.Now())
+	next, err := rules.NextRun(r.CronExpression, s.timezone, time.Now())
 	if err != nil {
 		return err
 	}
 
-	c, exists := s.crons[r.Timezone]
-	if !exists {
-		c = cron.New(cron.WithLocation(loc))
-		s.crons[r.Timezone] = c
-	}
 	rule := r
 	s.seq++
 	gen := s.seq
-	eid, err := c.AddFunc(r.CronExpression, func() { s.job(rule, gen) })
+	eid, err := s.cron.AddFunc(r.CronExpression, func() { s.job(rule, gen) })
 	if err != nil {
-		if !exists {
-			delete(s.crons, r.Timezone)
-		}
 		return err
 	}
-	// A cron instance created after Start must be started as well. Otherwise a
-	// rule added at runtime would be registered but never executed, even though
-	// Next() reports a future run.
-	if !exists && s.started {
-		c.Start()
-	}
 	s.entries[r.ID] = eid
-	s.ruleTZ[r.ID] = r.Timezone
 	s.gen[r.ID] = gen
 	s.next[r.ID] = next
 	return nil
 }
 
 func (s *Scheduler) removeLocked(id int64) {
-	eid, ok := s.entries[id]
-	tz := s.ruleTZ[id]
-	if ok {
-		if c, found := s.crons[tz]; found {
-			c.Remove(eid)
-		}
+	if eid, ok := s.entries[id]; ok {
+		s.cron.Remove(eid)
 	}
 	delete(s.entries, id)
-	delete(s.ruleTZ, id)
 	delete(s.gen, id)
 	delete(s.next, id)
-
-	if tz == "" {
-		return
-	}
-	// Stop and drop a cron instance once its last rule is gone. Otherwise every
-	// time zone that was ever used would keep a sleeping scheduler goroutine.
-	for _, otherTZ := range s.ruleTZ {
-		if otherTZ == tz {
-			return
-		}
-	}
-	if c, found := s.crons[tz]; found {
-		delete(s.crons, tz)
-		c.Stop()
-	}
 }
 
 // advanceNextLocked refreshes the next run for the current registration only.
@@ -244,7 +195,7 @@ func (s *Scheduler) advanceNextLocked(r database.Rule, gen uint64) {
 	if gen == 0 || s.gen[r.ID] != gen {
 		return
 	}
-	if next, err := rules.NextRun(r.CronExpression, r.Timezone, time.Now()); err == nil {
+	if next, err := rules.NextRun(r.CronExpression, s.timezone, time.Now()); err == nil {
 		s.next[r.ID] = next
 	}
 }
