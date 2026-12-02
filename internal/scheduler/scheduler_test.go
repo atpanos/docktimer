@@ -1,6 +1,7 @@
 package scheduler
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"io"
@@ -225,6 +226,26 @@ func TestStoredRuleTimezoneIsIgnored(t *testing.T) {
 	}
 	if next.Location().String() != testTimezone {
 		t.Errorf("next run uses %q, want %q", next.Location(), testTimezone)
+	}
+}
+
+func TestStartWarnsAboutLegacyTimezone(t *testing.T) {
+	var buf bytes.Buffer
+	log := slog.New(slog.NewTextHandler(&buf, nil))
+	r := testRule()
+	r.Timezone = "Asia/Tokyo"
+	s := New(&fakeRunner{}, &fakeSource{rules: []database.Rule{r}}, &fakeSink{}, testTimezone, log)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	if err := s.Start(ctx); err != nil {
+		t.Fatal(err)
+	}
+	defer s.Stop()
+
+	out := buf.String()
+	if !strings.Contains(out, "stored_timezone=Asia/Tokyo") ||
+		!strings.Contains(out, "timezone="+testTimezone) {
+		t.Errorf("missing legacy time zone warning: %s", out)
 	}
 }
 

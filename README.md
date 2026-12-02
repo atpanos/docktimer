@@ -425,10 +425,17 @@ production data without a backup: migrations are forward-only.
 ### Upgrading from per-rule time zones
 
 Starting with this version, `DEFAULT_TIMEZONE` controls every rule. Existing
-rules take effect in the new zone immediately. Their stored per-rule time zone
-is ignored by the scheduler but preserved on edits, so rolling back to a version
-with per-rule zones restores the original schedule for those rows. Review the
-affected action windows and take a database backup before upgrading.
+rules switch to the new zone immediately; their stored per-rule time zone is
+ignored by the scheduler but preserved on edits. At startup the scheduler logs
+each enabled rule whose stored zone differs from the global one.
+
+A rollback to a version with per-rule zones restores the preserved zone, but it
+does not revert cron expressions changed after the upgrade: the old scheduler
+combines the stored zone with the currently saved expression.
+
+The overlap guard is per rule, not per target. Review rules that may now run at
+the same time or target the same container or stack, and take a database backup
+before upgrading.
 
 ## License
 

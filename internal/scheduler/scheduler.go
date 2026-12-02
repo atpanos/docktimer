@@ -95,6 +95,11 @@ func (s *Scheduler) Start(ctx context.Context) error {
 		return errors.New("scheduler already started")
 	}
 	for _, r := range rulesList {
+		if r.Timezone != "" && r.Timezone != s.timezone {
+			s.log.Warn("rule time zone overridden by global setting",
+				"rule_id", r.ID, "target", r.TargetName,
+				"stored_timezone", r.Timezone, "timezone", s.timezone)
+		}
 		if err := s.addLocked(r); err != nil {
 			s.log.Error("cannot schedule rule", "rule_id", r.ID, "error", err)
 			continue
