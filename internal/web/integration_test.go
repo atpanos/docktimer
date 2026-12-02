@@ -279,6 +279,12 @@ func TestSetupLoginRuleToggleAndLog(t *testing.T) {
 		t.Errorf("unexpected rule: %+v", rulesList[0])
 	}
 
+	// Simulate a rule created by an older version with a per-rule time zone.
+	rulesList[0].Timezone = "Asia/Tokyo"
+	if err := h.store.UpdateRule(context.Background(), rulesList[0]); err != nil {
+		t.Fatalf("seed legacy time zone: %v", err)
+	}
+
 	status, body = get(t, c, base+"/rules")
 	if status != http.StatusOK || !strings.Contains(body, "0 8 * * 1-5") {
 		t.Fatalf("rules page = %d", status)
@@ -308,7 +314,7 @@ func TestSetupLoginRuleToggleAndLog(t *testing.T) {
 	if updatedRule.CronExpression != "30 9 * * 1-5" ||
 		updatedRule.TargetRef != testContainerID ||
 		updatedRule.TargetName != "/web" ||
-		updatedRule.Timezone != h.cfg.DefaultTimezone {
+		updatedRule.Timezone != "Asia/Tokyo" {
 		t.Fatalf("unexpected rule after update: %+v", updatedRule)
 	}
 

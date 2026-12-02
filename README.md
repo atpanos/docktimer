@@ -422,6 +422,14 @@ DOCKTIMER_TAG=0.1.0 docker compose -f docker-compose.yml \
 `latest` is only moved by stable `v*` tags. Do not run beta versions against
 production data without a backup: migrations are forward-only.
 
+### Upgrading from per-rule time zones
+
+Starting with this version, `DEFAULT_TIMEZONE` controls every rule. Existing
+rules take effect in the new zone immediately. Their stored per-rule time zone
+is ignored by the scheduler but preserved on edits, so rolling back to a version
+with per-rule zones restores the original schedule for those rows. Review the
+affected action windows and take a database backup before upgrading.
+
 ## License
 
 MIT — see [LICENSE](LICENSE).

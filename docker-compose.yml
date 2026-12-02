@@ -26,6 +26,7 @@ services:
       # healthcheck, even when APP_PORT comes from the shell instead of .env.
       APP_PORT: "${APP_PORT:-8080}"
       DATABASE_PATH: /data/docktimer.db
+      DEFAULT_TIMEZONE: "${DEFAULT_TIMEZONE:-Europe/Berlin}"
       TZ: "${DEFAULT_TIMEZONE:-Europe/Berlin}"
     ports:
       - "${APP_PORT:-8080}:${APP_PORT:-8080}"

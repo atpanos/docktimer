@@ -60,7 +60,8 @@ func (s *Service) Update(ctx context.Context, id int64, in Input) (database.Rule
 	existing.TargetName = in.TargetName
 	existing.Action = in.Action
 	existing.CronExpression = in.Cron
-	existing.Timezone = in.Timezone
+	// Keep the stored time zone for rollback compatibility. Scheduling uses the
+	// global DEFAULT_TIMEZONE, while new rules get it from the handler.
 	existing.Enabled = in.Enabled
 	if err := s.store.UpdateRule(ctx, existing); err != nil {
 		return database.Rule{}, err
