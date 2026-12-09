@@ -120,3 +120,74 @@
     @apply opacity-60;
   }
 }
+
+/* Below the desktop breakpoint table rows become cards, so phones, tablets and
+   small laptop windows never need horizontal scrolling. Kept outside the
+   components layer so it also overrides the `.table` display utility. */
+@media (max-width: 1279px) {
+  .table-stack thead {
+    display: none;
+  }
+  .table-stack,
+  .table-stack tbody {
+    display: block;
+  }
+  .table-stack tbody tr {
+    display: flex;
+    flex-direction: column;
+    padding: 0.875rem 1rem;
+    border-bottom: 1px solid color-mix(in oklab, var(--color-slate-800) 60%, transparent);
+  }
+  .table-stack tbody tr:last-child {
+    border-bottom-width: 0;
+  }
+  .table-stack tbody td {
+    display: block;
+    width: 100%;
+    padding: 0.125rem 0;
+    border-bottom-width: 0;
+  }
+  .table-stack tbody td[data-label] {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.25rem 1rem;
+  }
+  .table-stack tbody td[data-label]::before {
+    content: attr(data-label);
+    flex: none;
+    font-size: 0.75rem;
+    font-weight: 500;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--color-slate-500);
+  }
+  .table-stack tbody td[data-title] {
+    order: -1;
+    padding-bottom: 0.25rem;
+    overflow-wrap: anywhere;
+  }
+  .table-stack tbody td[data-actions] {
+    order: 1;
+    padding-top: 0.5rem;
+    text-align: left;
+  }
+  .table-stack tbody td[data-actions] > div {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+  .table-stack tbody td[data-wrap] {
+    display: block;
+    max-width: none;
+  }
+  .table-stack tbody td[data-wrap]::before {
+    display: block;
+    margin-bottom: 0.125rem;
+  }
+  .table-stack tbody td[data-wrap] > * {
+    max-width: none;
+    overflow: visible;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+}

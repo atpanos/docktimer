@@ -26,7 +26,7 @@
   {{else}}
   <div class="card overflow-hidden p-0">
     <div class="overflow-x-auto">
-      <table class="table">
+      <table class="table table-stack">
         <thead>
           <tr>
             <th>Name</th>
@@ -39,11 +39,13 @@
         <tbody>
           {{range .Containers}}
           <tr>
-            <td class="font-medium text-slate-100">{{.Name}}</td>
-            <td class="max-w-[18rem] truncate text-slate-400" title="{{.Image}}">{{.Image}}</td>
-            <td class="text-slate-400">{{.Status}}</td>
-            <td><span class="badge {{stateClass .State}}"><span class="dot"></span>{{stateLabel .State}}</span></td>
-            <td>
+            <td class="font-medium text-slate-100" data-title>{{.Name}}</td>
+            <td class="max-w-[18rem] text-slate-400" data-label="Image" data-wrap>
+              <span class="block truncate" title="{{.Image}}">{{.Image}}</span>
+            </td>
+            <td class="text-slate-400" data-label="Status">{{.Status}}</td>
+            <td data-label="State"><span class="badge {{stateClass .State}}"><span class="dot"></span>{{stateLabel .State}}</span></td>
+            <td data-actions>
               <div class="flex justify-end gap-1">
                 {{if not $.IsAdmin}}
                   <span class="text-xs text-slate-600">read-only</span>
@@ -72,22 +74,22 @@
 
 {{define "rule_row"}}
 <tr id="rule-{{.Rule.ID}}">
-  <td>
-    <div class="font-medium text-slate-100">
+  <td data-title>
+    <div class="font-medium break-words text-slate-100">
       {{.Rule.TargetName}}
       {{if eq .Rule.TargetType "STACK"}}<span class="badge badge-muted">stack</span>{{end}}
     </div>
-    <div class="text-xs text-slate-500">{{if eq .Rule.TargetType "STACK"}}stack:{{.Rule.TargetRef}}{{else}}{{shortID .Rule.TargetRef}}{{end}}</div>
+    <div class="break-all text-xs text-slate-500">{{if eq .Rule.TargetType "STACK"}}stack:{{.Rule.TargetRef}}{{else}}{{shortID .Rule.TargetRef}}{{end}}</div>
   </td>
-  <td><span class="badge badge-muted">{{actionLabel .Rule.Action}}</span></td>
-  <td><code class="rounded bg-slate-800/70 px-1.5 py-0.5 text-xs text-slate-300">{{.Rule.CronExpression}}</code></td>
-  <td class="text-xs text-slate-400">
+  <td data-label="Action"><span class="badge badge-muted">{{actionLabel .Rule.Action}}</span></td>
+  <td data-label="Cron"><code class="rounded bg-slate-800/70 px-1.5 py-0.5 text-xs text-slate-300">{{.Rule.CronExpression}}</code></td>
+  <td class="text-xs text-slate-400" data-label="Next run">
     {{if .OK}}{{fmtTime .At .TZ}}{{else}}<span class="text-slate-600">—</span>{{end}}
   </td>
-  <td>
+  <td data-label="Status">
     {{if .Rule.Enabled}}<span class="badge badge-ok">active</span>{{else}}<span class="badge badge-muted">inactive</span>{{end}}
   </td>
-  <td>
+  <td data-actions>
     <div class="flex justify-end gap-1">
       {{if .CanWrite}}
         {{if .Rule.Enabled}}
@@ -108,13 +110,15 @@
 {{define "log_rows"}}
 {{range .Logs}}
 <tr>
-  <td class="whitespace-nowrap text-slate-400">{{fmtTime .CreatedAt $.TZ}}</td>
-  <td class="font-medium text-slate-200">{{.ContainerName}}</td>
-  <td><span class="badge badge-muted">{{actionLabel .Action}}</span></td>
-  <td class="text-slate-400">{{triggerLabel .Trigger}}</td>
-  <td><span class="badge {{statusClass .Status}}">{{.Status}}</span></td>
-  <td class="whitespace-nowrap text-slate-400">{{dur .DurationMS}}</td>
-  <td class="max-w-[22rem] truncate text-slate-500" title="{{.Message}}">{{if .Message}}{{.Message}}{{else}}—{{end}}</td>
+  <td class="whitespace-nowrap text-slate-400" data-label="Time">{{fmtTime .CreatedAt $.TZ}}</td>
+  <td class="font-medium text-slate-200" data-title>{{.ContainerName}}</td>
+  <td data-label="Action"><span class="badge badge-muted">{{actionLabel .Action}}</span></td>
+  <td class="text-slate-400" data-label="Trigger">{{triggerLabel .Trigger}}</td>
+  <td data-label="Status"><span class="badge {{statusClass .Status}}">{{.Status}}</span></td>
+  <td class="whitespace-nowrap text-slate-400" data-label="Duration">{{dur .DurationMS}}</td>
+  <td class="max-w-[22rem] text-slate-500" data-label="Message" data-wrap>
+    <span class="block truncate" title="{{.Message}}">{{if .Message}}{{.Message}}{{else}}—{{end}}</span>
+  </td>
 </tr>
 {{end}}
 {{end}}
