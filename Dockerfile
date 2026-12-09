@@ -16,7 +16,7 @@ RUN go build -trimpath -ldflags "-s -w -X main.version=${VERSION}" \
     -o /out/docktimer ./cmd/server
 
 # ---- runtime stage --------------------------------------------------------
-FROM alpine:3.24
+FROM alpine:3.25
 
 RUN apk add --no-cache ca-certificates tzdata wget \
  && addgroup -S -g 10001 docktimer \
