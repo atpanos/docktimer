@@ -53,15 +53,15 @@
   <p class="mb-4 text-sm text-slate-500">Admins can control rules and containers. Viewers have read-only access.</p>
 
   <div class="overflow-x-auto">
-    <table class="table">
+    <table class="table table-stack">
       <thead><tr><th>Username</th><th>Role</th><th>Created</th><th class="text-right">Action</th></tr></thead>
       <tbody>
         {{range .Data.Users}}
         <tr>
-          <td class="font-medium text-slate-200">{{.Username}}{{if eq .ID $.Data.CurrentID}} <span class="text-xs text-slate-500">(you)</span>{{end}}</td>
-          <td><span class="badge badge-muted">{{.Role}}</span></td>
-          <td class="text-slate-500">{{fmtTime .CreatedAt $.Data.DefaultTZ}}</td>
-          <td class="text-right">
+          <td class="font-medium text-slate-200" data-title>{{.Username}}{{if eq .ID $.Data.CurrentID}} <span class="text-xs text-slate-500">(you)</span>{{end}}</td>
+          <td data-label="Role"><span class="badge badge-muted">{{.Role}}</span></td>
+          <td class="text-slate-500" data-label="Created">{{fmtTime .CreatedAt $.Data.DefaultTZ}}</td>
+          <td class="text-right" data-actions>
             {{if ne .ID $.Data.CurrentID}}
             <form method="post" action="/settings/users/{{.ID}}/delete" class="inline" data-confirm="Delete user {{.Username}}?">
               <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
